@@ -295,7 +295,7 @@ export const RecitativosView: React.FC<RecitativosViewProps> = ({ comuns, usuari
             >
               <option value="">Secretário (Todos)</option>
               {usuarios
-                .filter(u => u.cargo_ministerio === 'Secretário / CJM' && u.ativo)
+                .filter(u => (u.cargo_ministerio === 'Secretário / CJM' || u.cargo_ministerio === 'Secretário / Cooperador') && u.ativo)
                 .map((u) => (
                   <option key={u.id} value={u.id}>{u.nome_completo}</option>
                 ))}
@@ -779,8 +779,8 @@ export const RecitativoFormModal: React.FC<RecitativoFormModalProps> = ({
                 />
                 {formData.data && (
                   <div className={`text-[11px] mt-1 font-semibold ${new Date(Number(formData.data.split('-')[0]), Number(formData.data.split('-')[1]) - 1, Number(formData.data.split('-')[2])).getDay() === 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-amber-600 dark:text-amber-500'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-amber-600 dark:text-amber-500'
                     }`}>
                     {['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'][new Date(Number(formData.data.split('-')[0]), Number(formData.data.split('-')[1]) - 1, Number(formData.data.split('-')[2])).getDay()]}
                   </div>

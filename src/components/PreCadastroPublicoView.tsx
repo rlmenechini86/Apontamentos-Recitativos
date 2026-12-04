@@ -467,6 +467,7 @@ export const PreCadastroPublicoView: React.FC = () => {
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition cursor-pointer"
                   >
                     <option value="Secretário / CJM">Secretário / CJM</option>
+                    <option value="Secretário / Cooperador">Secretário / Cooperador</option>
                     <option value="CJM">CJM (Cooperador de Jovens e Menores)</option>
                     <option value="Responsável pelos Apontamento">Responsável pelos Apontamento</option>
                     <option value="Ancião">Ancião</option>

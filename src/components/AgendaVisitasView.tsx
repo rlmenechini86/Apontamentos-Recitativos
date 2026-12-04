@@ -20,25 +20,26 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
   const [setores, setSetores] = useState<Setor[]>(propSetores || []);
 
   const userScope = useMemo(() => getUserScope(user, comuns, setores), [user, comuns, setores]);
+  const isAdminProfile = useMemo(() => {
+    const roleName = (user?.perfis?.nome || '').toLowerCase().trim();
+    return userScope.isGlobal || roleName.includes('admin') || user?.perfis?.nivel_acesso === 'global';
+  }, [user, userScope.isGlobal]);
 
   const [selectedSetorId, setSelectedSetorId] = useState('');
   const [selectedComumId, setSelectedComumId] = useState('');
   const [modalSetorId, setModalSetorId] = useState('');
   const [searchComum, setSearchComum] = useState('');
 
-  // Auto-lock de setor e comum conforme escopo
+  // Auto-lock de setor e comum apenas se for perfil estritamente Comum (ou Setor não-admin)
   useEffect(() => {
-    if (userScope.isSetor && userScope.userSetorId) {
-      setSelectedSetorId(userScope.userSetorId);
-      setModalSetorId(userScope.userSetorId);
-    } else if (userScope.isComum && userScope.userComumId) {
+    if (userScope.isComum && userScope.userComumId && !isAdminProfile) {
       setSelectedComumId(userScope.userComumId);
       if (userScope.userSetorId) {
         setSelectedSetorId(userScope.userSetorId);
         setModalSetorId(userScope.userSetorId);
       }
     }
-  }, [userScope.isSetor, userScope.userSetorId, userScope.isComum, userScope.userComumId]);
+  }, [userScope.isComum, userScope.userComumId, userScope.userSetorId, isAdminProfile]);
 
   useEffect(() => {
     if (propSetores && propSetores.length > 0) {
@@ -69,17 +70,7 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
     try {
       const res = await apiGet('/api/visitas');
       const json = await res.json();
-
-      const scope = getUserScope(user, comuns, setores);
-      const filtered = (json.data || []).filter((v: AgendaVisita) => {
-        if (scope.isGlobal) return true;
-        if (scope.isSetor) {
-          if (!v.comum_id) return true;
-          return isItemInUserSector(scope, { comum_id: v.comum_id }, comuns, setores);
-        }
-        return (v.comum_id || '') === (user?.comum_congregacao_id || '');
-      });
-      setVisitas(filtered);
+      setVisitas(json.data || []);
     } catch (error) {
       console.error('Erro ao buscar visitas:', error);
     } finally {
@@ -89,7 +80,7 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
 
   useEffect(() => {
     fetchVisitas();
-  }, [userScope.userSetorId]);
+  }, []);
 
   const getDaysInMonth = (date: Date) => {
     return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
@@ -106,31 +97,28 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
   const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
 
   const comunsDoSetor = useMemo(() => {
-    const baseList = userScope.isComum && userScope.userComumId
+    const baseList = userScope.isComum && userScope.userComumId && !isAdminProfile
       ? comuns.filter(c => c.id === userScope.userComumId)
-      : userScope.isSetor
-      ? comuns.filter(c => isItemInUserSector(userScope, c, comuns, setores))
       : comuns;
-    if (!selectedSetorId) return baseList;
+    if (!selectedSetorId) return [...baseList].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     const selectedSetor = setores.find(s => s.id === selectedSetorId);
-    return baseList.filter(c =>
-      c.setor_id === selectedSetorId ||
-      (selectedSetor && c.setor_pertencente === selectedSetor.nome)
-    );
-  }, [comuns, setores, selectedSetorId, userScope]);
+    return baseList
+      .filter(c =>
+        c.setor_id === selectedSetorId ||
+        (selectedSetor && c.setor_pertencente === selectedSetor.nome)
+      )
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }, [comuns, setores, selectedSetorId, userScope, isAdminProfile]);
 
   const handleSetorFilterChange = (setorId: string) => {
-    if (userScope.isSetor || userScope.isComum) return;
+    if (userScope.isComum && !isAdminProfile) return;
     setSelectedSetorId(setorId);
     setSelectedComumId('');
   };
 
   const filteredVisitas = useMemo(() => {
     return visitas.filter((v) => {
-      if (userScope.isComum && userScope.userComumId && v.comum_id && v.comum_id !== userScope.userComumId) {
-        return false;
-      }
-      if (userScope.isSetor && v.comum_id && !isItemInUserSector(userScope, { comum_id: v.comum_id }, comuns, setores)) {
+      if (userScope.isComum && userScope.userComumId && !isAdminProfile && v.comum_id && v.comum_id !== userScope.userComumId) {
         return false;
       }
       if (selectedSetorId) {
@@ -144,14 +132,11 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
       }
       return true;
     });
-  }, [visitas, comuns, setores, selectedSetorId, selectedComumId, userScope]);
+  }, [visitas, comuns, setores, selectedSetorId, selectedComumId, userScope, isAdminProfile]);
 
   const modalFilteredComuns = useMemo(() => {
     return comuns.filter((c) => {
-      if (userScope.isComum && userScope.userComumId && c.id !== userScope.userComumId) {
-        return false;
-      }
-      if (userScope.isSetor && !isItemInUserSector(userScope, c, comuns, setores)) {
+      if (userScope.isComum && userScope.userComumId && !isAdminProfile && c.id !== userScope.userComumId) {
         return false;
       }
       if (modalSetorId) {
@@ -319,27 +304,27 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
           <select
             value={selectedSetorId}
             onChange={(e) => handleSetorFilterChange(e.target.value)}
-            disabled={userScope.isSetor || userScope.isComum}
-            className={`w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 ${userScope.isSetor || userScope.isComum ? 'opacity-80 cursor-not-allowed bg-slate-100 dark:bg-slate-900' : 'cursor-pointer'}`}
+            disabled={userScope.isComum && !isAdminProfile}
+            className={`w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 ${userScope.isComum && !isAdminProfile ? 'opacity-80 cursor-not-allowed bg-slate-100 dark:bg-slate-900' : 'cursor-pointer'}`}
           >
-            {!userScope.isSetor && !userScope.isComum && <option value="">Todos os Setores</option>}
-            {(userScope.isSetor || userScope.isComum ? (userScope.userSetor ? [userScope.userSetor] : []) : setores).map(s => (
+            {(!userScope.isComum || isAdminProfile) && <option value="">Todos os Setores</option>}
+            {(userScope.isComum && !isAdminProfile ? (userScope.userSetor ? [userScope.userSetor] : []) : setores).map(s => (
               <option key={s.id} value={s.id}>{s.nome}</option>
             ))}
           </select>
         </div>
 
         {/* 2º Filtro: Comum Congregação (filtrada pelo setor) */}
-        <div className="w-full sm:w-56">
+        <div className="w-full sm:w-64">
           <select
-            disabled={userScope.isComum}
+            disabled={userScope.isComum && !isAdminProfile}
             value={selectedComumId}
             onChange={(e) => setSelectedComumId(e.target.value)}
-            className={`w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 ${userScope.isComum ? 'opacity-80 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : 'cursor-pointer'}`}
+            className={`w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 ${userScope.isComum && !isAdminProfile ? 'opacity-80 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : 'cursor-pointer'}`}
           >
-            {!userScope.isComum && (
+            {(!userScope.isComum || isAdminProfile) && (
               <option value="">
-                {selectedSetorId ? 'Todas as Comuns do Setor' : 'Todas as Comuns'}
+                {selectedSetorId ? 'Todas as Comuns do Setor' : 'Todas as Comuns Congregações'}
               </option>
             )}
             {comunsDoSetor.map(c => (
@@ -348,11 +333,11 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
           </select>
         </div>
 
-        {((!userScope.isSetor && selectedSetorId) || selectedComumId) && (
+        {(selectedSetorId || selectedComumId) && (!userScope.isComum || isAdminProfile) && (
           <button
             type="button"
             onClick={() => {
-              setSelectedSetorId(userScope.isSetor && userScope.userSetorId ? userScope.userSetorId : '');
+              setSelectedSetorId('');
               setSelectedComumId('');
             }}
             className="text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:underline cursor-pointer ml-auto"
@@ -520,11 +505,11 @@ export const AgendaVisitasView: React.FC<Props> = ({ comuns, setores: propSetore
                       <select
                         value={modalSetorId}
                         onChange={(e) => setModalSetorId(e.target.value)}
-                        disabled={userScope.isSetor}
-                        className={`w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 ${userScope.isSetor ? 'opacity-80 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : 'cursor-pointer'}`}
+                        disabled={userScope.isComum && !isAdminProfile}
+                        className={`w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 ${userScope.isComum && !isAdminProfile ? 'opacity-80 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : 'cursor-pointer'}`}
                       >
-                        {!userScope.isSetor && <option value="">-- Todos os Setores --</option>}
-                        {(userScope.isSetor && userScope.userSetor ? [userScope.userSetor] : setores).map(s => (
+                        {(!userScope.isComum || isAdminProfile) && <option value="">-- Todos os Setores --</option>}
+                        {(userScope.isComum && !isAdminProfile ? (userScope.userSetor ? [userScope.userSetor] : []) : setores).map(s => (
                           <option key={s.id} value={s.id}>{s.nome}</option>
                         ))}
                       </select>

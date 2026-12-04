@@ -29,7 +29,7 @@ export const getPermissoes = (): PermissaoRegra[] => {
   try {
     const saved = localStorage.getItem('app_permissoes');
     if (!saved) return defaultMatriz;
-    
+
     const parsed = JSON.parse(saved);
     if (!Array.isArray(parsed)) return defaultMatriz;
 
@@ -62,7 +62,7 @@ export const savePermissoes = (newMatriz: PermissaoRegra[]) => {
 
 export const hasPermission = (user: Usuario | null, actionId: string): boolean => {
   if (!user || !user.perfis?.nome) return false;
-  
+
   const matriz = getPermissoes();
   const rule = matriz.find((m: any) => m.id === actionId);
   if (!rule) return true;
@@ -115,8 +115,8 @@ export interface UserScope {
  * e os identificadores do seu setor e comum pertencentes.
  */
 export function getUserScope(
-  user: Usuario | null, 
-  comuns: ComumCongregacao[] = [], 
+  user: Usuario | null,
+  comuns: ComumCongregacao[] = [],
   setores: Setor[] = []
 ): UserScope {
   if (!user) {
@@ -139,8 +139,8 @@ export function getUserScope(
 
   // Identifica a comum e o setor do usuário
   const userComum = comuns.find(c => c.id === user.comum_congregacao_id) || user.comum_congregacao || null;
-  const userSetor = setores.find(s => 
-    (userComum?.setor_id && s.id === userComum.setor_id) || 
+  const userSetor = setores.find(s =>
+    (userComum?.setor_id && s.id === userComum.setor_id) ||
     (userComum?.setor_pertencente && s.nome.toLowerCase() === userComum.setor_pertencente.toLowerCase()) ||
     (s.id && (userComum as any)?.setores?.id === s.id)
   ) || null;
@@ -156,14 +156,15 @@ export function getUserScope(
 
   // 2. Perfil Global (Administrador Geral com visão global de todos os setores)
   const isGlobal = !isComum && (
-    (nivelAcesso === 'global' && canViewAllSectors) || 
-    (roleName === 'administrador' && !roleName.includes('setor') && canViewAllSectors)
+    (roleName === 'administrador' && !roleName.includes('setor')) ||
+    (nivelAcesso === 'global' && !roleName.includes('setor')) ||
+    (nivelAcesso === 'global' && canViewAllSectors)
   );
 
   // 3. Perfil Setorial: Administrador (Setor) (restrito ao seu setor pertencente)
   const isSetor = !isGlobal && !isComum && (
-    nivelAcesso === 'setor' || 
-    roleName.includes('setor') || 
+    nivelAcesso === 'setor' ||
+    roleName.includes('setor') ||
     !canViewAllSectors
   );
 
@@ -186,8 +187,8 @@ export function getUserScope(
  * Verifica se um registro pertence ao setor do usuário corrente
  */
 export function isItemInUserSector(
-  scope: UserScope, 
-  item: { setor_id?: string | null; setor_pertencente?: string | null; comum_congregacao_id?: string | null; comum_id?: string | null }, 
+  scope: UserScope,
+  item: { setor_id?: string | null; setor_pertencente?: string | null; comum_congregacao_id?: string | null; comum_id?: string | null },
   comuns: ComumCongregacao[] = [],
   setores: Setor[] = []
 ): boolean {

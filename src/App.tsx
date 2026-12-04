@@ -916,14 +916,8 @@ export default function App() {
           {/* ROTA 1.5: AGENDA DE VISITAS */}
           {currentRoute === 'agenda-visitas' && (
             <AgendaVisitasView
-              comuns={
-                userScope.isComum && userScope.userComumId
-                  ? comuns.filter(c => c.id === userScope.userComumId)
-                  : userScope.isSetor
-                  ? comuns.filter(c => isItemInUserSector(userScope, c, comuns, setores))
-                  : comuns
-              }
-              setores={userScope.isSetor && userScope.userSetor ? [userScope.userSetor] : setores}
+              comuns={comuns}
+              setores={setores}
             />
           )}
 

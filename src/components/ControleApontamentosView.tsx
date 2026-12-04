@@ -463,8 +463,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
           <button
             onClick={() => setShowTotals(prev => !prev)}
             className={`px-3.5 py-2 rounded-xl border transition text-xs font-semibold flex items-center space-x-1.5 cursor-pointer shadow-2xs ${showTotals
-                ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100'
-                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750'
+              ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100'
+              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750'
               }`}
             title={showTotals ? "Ocultar quantidade de recitativos lançados" : "Mostrar quantidade de recitativos lançados"}
           >
@@ -585,8 +585,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
               Pendências no Mês
             </span>
             <div className={`w-8 h-8 rounded-lg flex items-center justify-center border ${stats.totalFaltas > 0
-                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/60'
-                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60'
+              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/60'
+              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60'
               }`}>
               {stats.totalFaltas > 0 ? <AlertTriangle className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
             </div>
@@ -597,8 +597,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
                 {stats.totalFaltas}
               </span>
               <span className={`text-xs px-2 py-0.5 rounded-full font-bold uppercase ${stats.totalFaltas > 0
-                  ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
-                  : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
+                : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
                 }`}>
                 {stats.totalFaltas > 0 ? 'Atenção' : '100% em dia'}
               </span>
@@ -683,7 +683,7 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
             >
               <option value="">Secretário (Todos)</option>
               {usuarios
-                .filter(u => u.cargo_ministerio === 'Secretário / CJM' && u.ativo)
+                .filter(u => (u.cargo_ministerio === 'Secretário / CJM' || u.cargo_ministerio === 'Secretário / Cooperador') && u.ativo)
                 .map((u) => (
                   <option key={u.id} value={u.id}>{u.nome_completo}</option>
                 ))}
@@ -713,8 +713,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
             <button
               onClick={() => setStatusFilter('todos')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${statusFilter === 'todos'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 }`}
             >
               Todas ({filteredComuns.length})
@@ -722,8 +722,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
             <button
               onClick={() => setStatusFilter('pendentes')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center space-x-1 ${statusFilter === 'pendentes'
-                  ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-rose-600'
+                ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-rose-600'
                 }`}
             >
               <span>Com Pendência</span>
@@ -732,8 +732,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
             <button
               onClick={() => setStatusFilter('completos')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center space-x-1 ${statusFilter === 'completos'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
+                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-emerald-600'
                 }`}
             >
               <span>100% Conforme</span>
@@ -784,8 +784,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
                     <th key={sunday} className="py-2 sm:py-3 px-1 sm:px-2.5 text-center min-w-[75px] sm:min-w-[105px] md:min-w-[125px] border-l border-slate-200/80 dark:border-slate-800">
                       <div className="flex flex-col items-center justify-center space-y-0.5 sm:space-y-1">
                         <div className={`px-1.5 sm:px-2.5 py-0.5 rounded-md font-extrabold text-[10px] sm:text-xs inline-flex items-center space-x-1 ${isPast
-                            ? 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
-                            : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800'
+                          ? 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
+                          : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800'
                           }`}>
                           <Calendar className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                           <span>DOM {dObj.day}</span>
@@ -992,10 +992,10 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
                       <td className="py-2 sm:py-3 px-2 sm:px-4 text-center border-l border-slate-200/80 dark:border-slate-800">
                         <div className="flex flex-col items-center space-y-0.5 sm:space-y-1">
                           <span className={`text-[11px] sm:text-xs font-black px-1.5 sm:px-2 py-0.5 rounded-full ${pctComum === 100
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : pctComum >= 70
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : pctComum >= 70
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                             }`}>
                             {pctComum}%
                           </span>
@@ -1182,18 +1182,17 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
                   const userName = parsed.nome_usuario || log.usuario_email || 'Usuário do Sistema';
 
                   return (
-                    <div 
+                    <div
                       key={log.id}
                       className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850/90 shadow-2xs space-y-2.5 transition hover:border-slate-300 dark:hover:border-slate-700"
                     >
                       {/* Top linha do log */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            isCreate 
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isCreate
                               ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                               : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800'
-                          }`}>
+                            }`}>
                             {isCreate ? '✓ Lançamento' : '✎ Alteração'}
                           </span>
                           <span className="text-xs font-bold text-slate-900 dark:text-slate-100">

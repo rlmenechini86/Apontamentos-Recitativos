@@ -635,7 +635,7 @@ export const ContagensMocidadeView: React.FC<ContagensMocidadeViewProps> = ({
             >
               <option value="">-- Todos Secretários --</option>
               {usuarios
-                .filter(u => u.cargo_ministerio === 'Secretário / CJM' && u.ativo)
+                .filter(u => (u.cargo_ministerio === 'Secretário / CJM' || u.cargo_ministerio === 'Secretário / Cooperador') && u.ativo)
                 .map((u) => (
                   <option key={u.id} value={u.id}>{u.nome_completo}</option>
                 ))}

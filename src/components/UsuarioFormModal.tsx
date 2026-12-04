@@ -141,7 +141,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
     return filteredComuns;
   }, [filteredComuns, formData.comum_congregacao_id, comuns]);
 
-  const isCjmOrSecretario = formData.cargo_ministerio === 'CJM' || formData.cargo_ministerio === 'Secretário / CJM' || formData.cargo_ministerio === 'Secretário/CJM';
+  const isCjmOrSecretario = formData.cargo_ministerio === 'CJM' || formData.cargo_ministerio === 'Secretário / CJM' || formData.cargo_ministerio === 'Secretário/CJM' || formData.cargo_ministerio === 'Secretário / Cooperador';
   const currentYear = new Date().getFullYear();
 
   const anosCasado = useMemo(() => {
@@ -265,7 +265,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
 
     try {
       setLoading(true);
-      const isCjmOrSec = formData.cargo_ministerio === 'CJM' || formData.cargo_ministerio === 'Secretário / CJM' || formData.cargo_ministerio === 'Secretário/CJM';
+      const isCjmOrSec = formData.cargo_ministerio === 'CJM' || formData.cargo_ministerio === 'Secretário / CJM' || formData.cargo_ministerio === 'Secretário/CJM' || formData.cargo_ministerio === 'Secretário / Cooperador';
       await onSubmit({
         nome_completo: formData.nome_completo.trim(),
         email: formData.email.trim(),
@@ -378,6 +378,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
             >
               <option value="Nenhum">Nenhum</option>
               <option value="Secretário / CJM">Secretário / CJM</option>
+              <option value="Secretário / Cooperador">Secretário / Cooperador</option>
               <option value="Responsável pelos Apontamento">Responsável pelos Apontamento</option>
               <option value="CJM">CJM</option>
               <option value="Ancião">Ancião</option>

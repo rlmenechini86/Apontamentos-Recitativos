@@ -29,7 +29,7 @@ export const ComumFormModal: React.FC<ComumFormModalProps> = ({
   setores,
   usuarios = [],
 }) => {
-  const secretarios = usuarios.filter((u) => u.cargo_ministerio === 'Secretário / CJM' && u.ativo);
+  const secretarios = usuarios.filter((u) => (u.cargo_ministerio === 'Secretário / CJM' || u.cargo_ministerio === 'Secretário / Cooperador') && u.ativo);
 
   const [formData, setFormData] = useState({
     nome: '',
@@ -280,11 +280,10 @@ export const ComumFormModal: React.FC<ComumFormModalProps> = ({
                     key={opt.valor}
                     type="button"
                     onClick={() => setFormData({ ...formData, dia_reuniao_jovens: opt.valor })}
-                    className={`p-3 rounded-lg border text-left transition-all flex flex-col justify-between cursor-pointer ${
-                      isSelected
+                    className={`p-3 rounded-lg border text-left transition-all flex flex-col justify-between cursor-pointer ${isSelected
                         ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-500 text-emerald-950 dark:text-white ring-1 ring-emerald-500/50 shadow-xs'
                         : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-semibold text-sm">{opt.valor}</span>
