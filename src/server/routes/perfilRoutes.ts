@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { perfilService } from '../services/perfilService.js';
+import { resolveCallerScope } from '../middleware/authorizationHelper.js';
 
 const router = Router();
 
@@ -20,8 +21,12 @@ router.get('/permissoes', (_req, res) => {
   }
 });
 
-router.put('/permissoes', (req, res) => {
+router.put('/permissoes', async (req, res) => {
   try {
+    const caller = await resolveCallerScope(req);
+    if (!caller || !caller.isGlobalAdmin) {
+      return res.status(403).json({ success: false, message: 'Acesso negado: apenas administrador global pode alterar permissões.' });
+    }
     const newPermissoes = req.body;
     if (!Array.isArray(newPermissoes)) {
       return res.status(400).json({ success: false, error: 'Matriz de permissões inválida' });
@@ -57,6 +62,10 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
+    const caller = await resolveCallerScope(req);
+    if (!caller || !caller.isGlobalAdmin) {
+      return res.status(403).json({ success: false, message: 'Acesso negado: apenas administrador global pode criar perfis.' });
+    }
     const { nome, descricao, nivel_acesso } = req.body;
     if (!nome || !nivel_acesso) {
       return res.status(400).json({ success: false, error: 'Nome e nível de acesso são obrigatórios' });
@@ -70,6 +79,10 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   try {
+    const caller = await resolveCallerScope(req);
+    if (!caller || !caller.isGlobalAdmin) {
+      return res.status(403).json({ success: false, message: 'Acesso negado: apenas administrador global pode editar perfis.' });
+    }
     const data = await perfilService.update(req.params.id, req.body);
     if (!data) return res.status(404).json({ success: false, message: 'Perfil não encontrado' });
     res.json({ success: true, data });
@@ -80,6 +93,10 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
+    const caller = await resolveCallerScope(req);
+    if (!caller || !caller.isGlobalAdmin) {
+      return res.status(403).json({ success: false, message: 'Acesso negado: apenas administrador global pode excluir perfis.' });
+    }
     await perfilService.delete(req.params.id);
     res.status(200).json({ success: true, message: 'Perfil excluído com sucesso' });
   } catch (error: any) {

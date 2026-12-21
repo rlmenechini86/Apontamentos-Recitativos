@@ -1,4 +1,4 @@
-﻿import { Router, Request, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { authService } from '../services/authService.js';
 import { validatePassword } from '../../utils/passwordValidator.js';
 
@@ -38,32 +38,13 @@ authRouter.post('/login', async (req: Request, res: Response) => {
 
 /**
  * POST /api/auth/register
- * Cadastro de novo usuario com senha criptografada
+ * DESATIVADO por seguranca: novos usuarios devem passar pelo fluxo de Pre-Cadastro com aprovacao do administrador.
  */
-authRouter.post('/register', async (req: Request, res: Response) => {
-  try {
-    const { nome_completo, email, celular, senha, perfil_id, comum_congregacao_id } = req.body;
-    const ip = getClientIp(req);
-    const userAgent = req.headers['user-agent'] || 'unknown';
-    const result = await authService.register({
-      nome_completo,
-      email,
-      celular,
-      senha,
-      perfil_id,
-      comum_congregacao_id,
-    }, ip, userAgent);
-    return res.status(201).json({
-      success: true,
-      message: 'Usuario cadastrado com sucesso com senha criptografada.',
-      data: result,
-    });
-  } catch (error: any) {
-    return res.status(400).json({
-      success: false,
-      message: error.message || 'Erro ao registrar usuario.',
-    });
-  }
+authRouter.post('/register', (_req: Request, res: Response) => {
+  return res.status(403).json({
+    success: false,
+    message: 'Auto-cadastro desativado. Utilize o formulário de Pré-Cadastro para solicitar acesso.',
+  });
 });
 
 /**

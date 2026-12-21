@@ -58,7 +58,7 @@ import { apiGet, clearApiCache } from './utils/api';
 import { useTheme } from './context/ThemeContext';
 import { useAuth } from './context/AuthContext';
 import { filtrarCompromissosHoje } from './utils/compromissosHelper';
-import { hasPermission, getUserScope, isItemInUserSector } from './utils/permissions';
+import { hasPermission, getUserScope, isItemInUserSector, initPermissoesSync } from './utils/permissions';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -399,7 +399,31 @@ export default function App() {
   };
 
   useEffect(() => {
-    Promise.all([
+    if (!isAuthenticated) {
+      // Limpa dados sensiveis da memoria e do cache ao sair ou antes do login
+      clearApiCache();
+      setComuns([]);
+      setSetores([]);
+      setAnciaos([]);
+      setPerfis([]);
+      setUsuarios([]);
+      setTiposEvento([]);
+      setReunioesEventos([]);
+      setVisitas([]);
+      setRecitativos([]);
+      setContagens([]);
+      setAuxiliares([]);
+      setPendingPreCadastrosCount(0);
+      setLoadingComuns(false);
+      setLoadingUsuarios(false);
+      setLoadingDashboardData(false);
+      return;
+    }
+
+    setLoadingDashboardData(true);
+    initPermissoesSync();
+
+    const tasks: Promise<any>[] = [
       fetchStatus(),
       fetchSetores(),
       fetchAnciaos(),
@@ -412,8 +436,13 @@ export default function App() {
       fetchRecitativos(),
       fetchContagens(),
       fetchAuxiliares(),
-      fetchPreCadastrosCount(),
-    ]).finally(() => {
+    ];
+
+    if (hasPermission(user, 'gerenciar_usuarios')) {
+      tasks.push(fetchPreCadastrosCount());
+    }
+
+    Promise.all(tasks).finally(() => {
       setLoadingDashboardData(false);
     });
 
@@ -430,7 +459,7 @@ export default function App() {
       window.removeEventListener('reunioes-updated', handleReunioesUpdated);
       window.removeEventListener('anciaos-updated', handleAnciaosUpdated);
     };
-  }, []);
+  }, [isAuthenticated, user?.id]);
 
   // --- HANDLERS COMUM ---
   const handleSaveComum = async (formData: Partial<ComumCongregacao>) => {

@@ -181,9 +181,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error(json.message || 'Falha ao autenticar.');
     }
 
+    // Grava no localStorage ANTES de atualizar o estado React para garantir que
+    // o fetchInterceptor ja leia o token imediatamente nos useEffects filhos
+    localStorage.setItem('app_user', JSON.stringify(json.data.user));
+    localStorage.setItem('app_token', json.data.token);
+    localStorage.setItem('app_last_activity', Date.now().toString());
     setUser(json.data.user);
     setToken(json.data.token);
-    localStorage.setItem('app_last_activity', Date.now().toString());
   };
 
   const register = async (data: {
@@ -205,9 +209,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error(json.message || 'Falha ao cadastrar usuário com senha criptografada.');
     }
 
+    // Grava no localStorage ANTES de atualizar o estado React para garantir que
+    // o fetchInterceptor ja leia o token imediatamente nos useEffects filhos
+    localStorage.setItem('app_user', JSON.stringify(json.data.user));
+    localStorage.setItem('app_token', json.data.token);
+    localStorage.setItem('app_last_activity', Date.now().toString());
     setUser(json.data.user);
     setToken(json.data.token);
-    localStorage.setItem('app_last_activity', Date.now().toString());
   };
 
   const setPassword = async (email: string, novaSenha: string) => {

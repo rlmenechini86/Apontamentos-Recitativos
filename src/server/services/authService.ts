@@ -130,27 +130,30 @@ export class AuthService {
       throw new Error('Ja existe um usuario cadastrado com este e-mail.');
     }
 
-    // 3. Determina perfil padrao (se nao fornecido, Apontamento)
-    let perfil_id = data.perfil_id;
-    if (!perfil_id) {
-      const perfisRes = await perfilService.listAll();
-      const perfilApontamento = perfisRes.data.find((p) => p.nome === 'Apontamento') || perfisRes.data[0];
-      perfil_id = perfilApontamento?.id || '33333333-3333-3333-3333-333333333333';
-    }
+    // 3. Sempre atribui perfil de menor privilegio no cadastro publico (impede escalonamento para Admin)
+    const perfisRes = await perfilService.listAll();
+    const perfilApontamento =
+      perfisRes.data.find((p) => p.nome.toLowerCase().includes('apontamento')) ||
+      perfisRes.data.find((p) => p.nivel_acesso === 'comum') ||
+      perfisRes.data[0];
+    const perfil_id = perfilApontamento?.id || '33333333-3333-3333-3333-333333333333';
 
     // 4. Criptografa a senha com bcrypt (salt 12)
     const senha_hash = await this.hashPassword(data.senha);
 
-    // 5. Cadastra o usuario
+    // 5. Cadastra o usuario e grava o hash da senha definida
     const createdUser = await usuarioService.create({
       nome_completo: data.nome_completo.trim(),
       email: cleanEmail,
       celular: data.celular.trim(),
       perfil_id,
       comum_congregacao_id: data.comum_congregacao_id || null,
-      senha: senha_hash,
       ativo: true,
-    } as any);
+    });
+    await usuarioService.update(createdUser.id, {
+      senha_hash,
+      trocar_senha_proximo_login: false,
+    });
 
     // Gera JWT assinado
     const token = generateToken({
@@ -195,7 +198,18 @@ export class AuthService {
 
     const user = await usuarioService.getByEmail(cleanEmail);
     if (!user) {
-      throw new Error('Nenhum usuario encontrado com o e-mail informado.');
+      throw new Error('Redefinicao de senha nao autorizada para este e-mail.');
+    }
+
+    // Seguranca: so permite redefinicao publica se o usuario estiver em primeiro acesso
+    // (sem senha cadastrada) ou com reset pendente autorizado pelo administrador
+    if (user.senha_hash && !user.trocar_senha_proximo_login) {
+      await auditService.logLoginFailed(
+        cleanEmail,
+        'Tentativa bloqueada de redefinicao de senha sem reset autorizado',
+        ip
+      );
+      throw new Error('Redefinicao de senha nao autorizada. Solicite o reset de senha ao administrador.');
     }
 
     const hash = await this.hashPassword(novaSenha);

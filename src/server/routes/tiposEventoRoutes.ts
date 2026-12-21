@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { tiposEventoService } from '../services/tiposEventoService.js';
+import { requireAdmin } from '../middleware/authorizationHelper.js';
 
 const router = Router();
 
@@ -12,7 +13,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin(true), async (req, res) => {
   try {
     const data = await tiposEventoService.create(req.body);
     res.status(201).json({ data });
@@ -21,7 +22,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin(true), async (req, res) => {
   try {
     const data = await tiposEventoService.update(req.params.id, req.body);
     res.json({ data });
@@ -30,7 +31,7 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin(true), async (req, res) => {
   try {
     await tiposEventoService.delete(req.params.id);
     res.status(204).send();

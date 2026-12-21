@@ -3,6 +3,7 @@ import { RecitativosService } from '../services/recitativosService.js';
 import { CreateRecitativoDTO, UpdateRecitativoDTO } from '../types/index.js';
 import { auditService } from '../services/auditService.js';
 import { usuarioService } from '../services/usuarioService.js';
+import { resolveCallerScope, getSectorComumIds, isComumAllowedForCaller } from '../middleware/authorizationHelper.js';
 
 const recitativosService = new RecitativosService();
 
@@ -43,8 +44,26 @@ async function resolveUserInfo(req: Request, fallbackId?: string | null) {
 export const recitativosController = {
   getAll: async (req: Request, res: Response) => {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller) return res.status(401).json({ error: 'Usuário não autenticado ou inativo.' });
+
       const result = await recitativosService.getAll();
-      res.json(result);
+      if (caller.isGlobalAdmin) {
+        return res.json(result);
+      }
+
+      if (caller.isSetorAdmin) {
+        const allowedComuns = new Set(await getSectorComumIds(caller));
+        return res.json({
+          ...result,
+          data: (result.data || []).filter(r => allowedComuns.has(r.comum_id)),
+        });
+      }
+
+      return res.json({
+        ...result,
+        data: caller.comumId ? (result.data || []).filter(r => r.comum_id === caller.comumId) : [],
+      });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -52,9 +71,17 @@ export const recitativosController = {
 
   getById: async (req: Request, res: Response) => {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller) return res.status(401).json({ error: 'Usuário não autenticado ou inativo.' });
+
       const { id } = req.params;
       const result = await recitativosService.getById(id);
       if (!result) return res.status(404).json({ error: 'Apontamento não encontrado' });
+
+      if (!(await isComumAllowedForCaller(caller, result.comum_id))) {
+        return res.status(403).json({ error: 'Acesso negado: apontamento fora do seu escopo.' });
+      }
+
       res.json({ data: result });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -63,6 +90,11 @@ export const recitativosController = {
 
   getLogs: async (req: Request, res: Response) => {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller || !caller.isAdminAny) {
+        return res.status(403).json({ success: false, message: 'Acesso negado: logs de auditoria restritos a administradores.' });
+      }
+
       const { registro_id } = req.query;
       let logs: any[];
       if (registro_id) {
@@ -78,7 +110,18 @@ export const recitativosController = {
 
   create: async (req: Request, res: Response) => {
     try {
-      const dto: CreateRecitativoDTO = req.body;
+      const caller = await resolveCallerScope(req);
+      if (!caller) return res.status(401).json({ error: 'Usuário não autenticado ou inativo.' });
+
+      const dto: CreateRecitativoDTO = {
+        ...req.body,
+        comum_id: caller.isGlobalAdmin ? req.body.comum_id : (req.body.comum_id || caller.comumId),
+        cadastrado_por: caller.userId,
+      };
+      if (!(await isComumAllowedForCaller(caller, dto.comum_id))) {
+        return res.status(403).json({ error: 'Acesso negado: congregação fora do seu escopo.' });
+      }
+
       const result = await recitativosService.create(dto);
 
       const userInfo = await resolveUserInfo(req, dto.cadastrado_por);
@@ -112,10 +155,21 @@ export const recitativosController = {
 
   update: async (req: Request, res: Response) => {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller) return res.status(401).json({ error: 'Usuário não autenticado ou inativo.' });
+
       const { id } = req.params;
       const dto: UpdateRecitativoDTO = req.body;
 
       const previous = await recitativosService.getById(id);
+      if (!previous) return res.status(404).json({ error: 'Apontamento não encontrado.' });
+      if (!(await isComumAllowedForCaller(caller, previous.comum_id))) {
+        return res.status(403).json({ error: 'Acesso negado: apontamento fora do seu escopo.' });
+      }
+      if (dto.comum_id && !(await isComumAllowedForCaller(caller, dto.comum_id))) {
+        return res.status(403).json({ error: 'Acesso negado: congregação de destino fora do seu escopo.' });
+      }
+
       const result = await recitativosService.update(id, dto);
 
       const userInfo = await resolveUserInfo(req, dto.cadastrado_por || previous?.cadastrado_por);
@@ -170,7 +224,21 @@ export const recitativosController = {
 
   delete: async (req: Request, res: Response) => {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller) return res.status(401).json({ error: 'Usuário não autenticado ou inativo.' });
+
+      const isCjm = caller.perfilNome.toLowerCase().includes('cjm');
+      if (!caller.isAdminAny && !isCjm) {
+        return res.status(403).json({ error: 'Acesso negado: você não tem permissão para excluir apontamentos.' });
+      }
+
       const { id } = req.params;
+      const previous = await recitativosService.getById(id);
+      if (!previous) return res.status(404).json({ error: 'Apontamento não encontrado.' });
+      if (!(await isComumAllowedForCaller(caller, previous.comum_id))) {
+        return res.status(403).json({ error: 'Acesso negado: apontamento fora do seu escopo.' });
+      }
+
       await recitativosService.delete(id);
       res.status(204).send();
     } catch (error: any) {

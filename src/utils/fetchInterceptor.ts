@@ -1,4 +1,4 @@
-﻿/**
+/**
  * LGPD Security: Interceptor global de fetch
  * Injeta automaticamente o header Authorization: Bearer JWT
  * em todas as requisicoes para /api/* sem precisar alterar cada componente.
@@ -13,6 +13,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const isApiRoute = url.startsWith('/api') || url.includes('/api/');
   const isPublicAuth = ['/api/auth/login', '/api/auth/register', '/api/auth/set-password', '/api/auth/validate-password'].some(p => url.includes(p));
 
+  let sentAuthHeader = false;
   if (isApiRoute && !isPublicAuth) {
     const token = localStorage.getItem('app_token');
     if (token) {
@@ -20,22 +21,20 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
       if (!headers.has('Authorization')) {
         headers.set('Authorization', 'Bearer ' + token);
       }
+      sentAuthHeader = true;
       init = { ...init, headers };
     }
   }
 
   const response = await originalFetch(input, init);
 
-  // Auto-logout em caso de token expirado/invalido
-  if (response.status === 401 && isApiRoute && !isPublicAuth) {
-    const currentPath = window.location.pathname;
-    if (currentPath !== '/' && currentPath !== '/login') {
-      console.warn('[LGPD Auth] Sessao expirada - redirecionando para login');
-      localStorage.removeItem('app_user');
-      localStorage.removeItem('app_token');
-      localStorage.removeItem('app_last_activity');
-      window.location.reload();
-    }
+  // Auto-logout em caso de token expirado/invalido (somente se a requisicao enviou token)
+  if (response.status === 401 && isApiRoute && !isPublicAuth && sentAuthHeader) {
+    console.warn('[LGPD Auth] Sessao expirada - redirecionando para login');
+    localStorage.removeItem('app_user');
+    localStorage.removeItem('app_token');
+    localStorage.removeItem('app_last_activity');
+    window.location.reload();
   }
 
   return response;

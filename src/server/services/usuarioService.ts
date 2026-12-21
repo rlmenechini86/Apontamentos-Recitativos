@@ -11,28 +11,56 @@ import { comumCongregacaoService } from './comumCongregacaoService.js';
 
 let inMemoryUsuarios: Usuario[] = [];
 
+const SAFE_USUARIO_SELECT = `
+  id,
+  nome_completo,
+  email,
+  celular,
+  cargo_ministerio,
+  data_apresentacao,
+  data_nascimento,
+  ano_casamento,
+  selado_promessa,
+  ano_batismo,
+  perfil_id,
+  comum_congregacao_id,
+  ativo,
+  trocar_senha_proximo_login,
+  consentimento_lgpd,
+  consentimento_lgpd_data,
+  consentimento_lgpd_versao,
+  created_at,
+  updated_at,
+  perfis:perfil_id (
+    id,
+    nome,
+    descricao,
+    nivel_acesso
+  ),
+  comum_congregacao:comum_congregacao_id (
+    id,
+    codigo,
+    nome,
+    setor_id,
+    setor_pertencente
+  )
+`;
+
+function sanitizeUsuario(raw: any): Usuario {
+  if (!raw) return raw;
+  const { senha_hash: _removed, ...safe } = raw;
+  return safe as Usuario;
+}
+
 export class UsuarioService {
   /**
-   * READ: Lista usuários com suporte a filtros e joins
+   * READ: Lista usuários com suporte a filtros e joins (sem senha_hash)
    */
   async list(filters?: UsuarioFilterOptions): Promise<{ data: Usuario[]; source: 'supabase' | 'in-memory' }> {
     try {
       let query = supabase
         .from('usuarios')
-        .select(`
-          *,
-          perfis:perfil_id (
-            id,
-            nome,
-            descricao,
-            nivel_acesso
-          ),
-          comum_congregacao:comum_congregacao_id (
-            id,
-            codigo,
-            nome
-          )
-        `)
+        .select(SAFE_USUARIO_SELECT)
         .order('nome_completo', { ascending: true });
 
       if (filters?.perfil_id) {
@@ -54,7 +82,7 @@ export class UsuarioService {
         throw new Error(error.message);
       }
 
-      return { data: (data as unknown as Usuario[]) || [], source: 'supabase' };
+      return { data: ((data as any[]) || []).map(sanitizeUsuario), source: 'supabase' };
     } catch (err: any) {
       console.error('[UsuarioService] Exceção na listagem:', err.message);
       throw err;
@@ -62,26 +90,13 @@ export class UsuarioService {
   }
 
   /**
-   * READ: Obtém usuário por ID
+   * READ: Obtém usuário por ID (sem senha_hash)
    */
   async getById(id: string): Promise<Usuario | null> {
     try {
       const { data, error } = await supabase
         .from('usuarios')
-        .select(`
-          *,
-          perfis:perfil_id (
-            id,
-            nome,
-            descricao,
-            nivel_acesso
-          ),
-          comum_congregacao:comum_congregacao_id (
-            id,
-            codigo,
-            nome
-          )
-        `)
+        .select(SAFE_USUARIO_SELECT)
         .eq('id', id)
         .single();
 
@@ -89,7 +104,7 @@ export class UsuarioService {
         throw new Error(error.message);
       }
 
-      return data as unknown as Usuario;
+      return sanitizeUsuario(data);
     } catch (err: any) {
       console.error('[UsuarioService] Exceção ao buscar por ID:', err.message);
       return null;
@@ -97,7 +112,7 @@ export class UsuarioService {
   }
 
   /**
-   * READ: Obtém usuário por E-mail
+   * READ (INTERNO - USO EXCLUSIVO DO AuthService): Obtém usuário por E-mail incluindo senha_hash
    */
   async getByEmail(email: string): Promise<Usuario | null> {
     const cleanEmail = email.trim().toLowerCase();
@@ -207,12 +222,12 @@ export class UsuarioService {
             `)
             .single();
           if (retryRes.error) throw new Error(retryRes.error.message);
-          return retryRes.data as unknown as Usuario;
+          return sanitizeUsuario(retryRes.data);
         }
         throw new Error(error.message);
       }
 
-      return data as unknown as Usuario;
+      return sanitizeUsuario(data);
     } catch (err: any) {
       console.error('[UsuarioService] Exceção ao gravar no Supabase:', err.message);
       throw err;
@@ -282,12 +297,12 @@ export class UsuarioService {
             `)
             .single();
           if (retryRes.error) throw new Error(retryRes.error.message);
-          return retryRes.data as unknown as Usuario;
+          return sanitizeUsuario(retryRes.data);
         }
         throw new Error(error.message);
       }
 
-      return data as unknown as Usuario;
+      return sanitizeUsuario(data);
     } catch (err: any) {
       console.error('[UsuarioService] Exceção no update Supabase:', err.message);
       throw err;
@@ -360,7 +375,7 @@ export class UsuarioService {
         throw new Error(error.message);
       }
 
-      return data as unknown as Usuario;
+      return sanitizeUsuario(data);
     } catch (err: any) {
       console.error('[UsuarioService.resetPassword] Erro:', err.message);
       throw err;

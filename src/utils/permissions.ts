@@ -230,7 +230,7 @@ export const initPermissoesSync = async () => {
   }
 };
 
-// Dispara sync em background
-if (typeof window !== 'undefined') {
+// Dispara sync em background apenas se houver sessao autenticada
+if (typeof window !== 'undefined' && localStorage.getItem('app_token')) {
   initPermissoesSync();
 }

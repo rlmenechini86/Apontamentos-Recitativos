@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { comumCongregacaoController } from '../controllers/comumCongregacaoController.js';
+import { requireAdmin } from '../middleware/authorizationHelper.js';
 
 const router = Router();
 
@@ -11,8 +12,8 @@ router.get('/meta/next-codigo', (req, res) => comumCongregacaoController.getNext
 // Endpoints CRUD Comum Congregação
 router.get('/', (req, res) => comumCongregacaoController.list(req, res));
 router.get('/:id', (req, res) => comumCongregacaoController.getById(req, res));
-router.post('/', (req, res) => comumCongregacaoController.create(req, res));
-router.put('/:id', (req, res) => comumCongregacaoController.update(req, res));
-router.delete('/:id', (req, res) => comumCongregacaoController.delete(req, res));
+router.post('/', requireAdmin(), (req, res) => comumCongregacaoController.create(req, res));
+router.put('/:id', requireAdmin(), (req, res) => comumCongregacaoController.update(req, res));
+router.delete('/:id', requireAdmin(), (req, res) => comumCongregacaoController.delete(req, res));
 
 export default router;

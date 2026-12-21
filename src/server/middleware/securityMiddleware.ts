@@ -1,4 +1,4 @@
-﻿import helmet from 'helmet';
+import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { Express } from 'express';
@@ -22,15 +22,17 @@ export function applySecurityMiddleware(app: Express): void {
   const allowedOrigins = [
     'http://localhost:8080',
     'http://localhost:5173',
+    'https://apontamentos-recitativos.vercel.app',
     process.env.APP_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
   ].filter(Boolean) as string[];
 
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Permite requests sem origin (mobile apps, Postman, server-to-server)
+        // Permite requests sem origin (mesma origem em alguns navegadores, mobile apps, server-to-server)
         if (!origin) return callback(null, true);
-        if (allowedOrigins.some(allowed => origin.startsWith(allowed))) {
+        if (allowedOrigins.some(allowed => origin === allowed || origin.startsWith(allowed + '/'))) {
           return callback(null, true);
         }
         callback(new Error('Origem nao permitida pelo CORS'));
@@ -67,10 +69,10 @@ export function applySecurityMiddleware(app: Express): void {
   });
   app.use('/api/auth/login', loginLimiter);
 
-  // 5. Rate Limiting para registro - max 5 por IP a cada 1 hora
+  // 5. Rate Limiting para registro e pre-cadastro publico - max 10 por IP a cada 1 hora
   const registerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
-    max: 5,
+    max: 10,
     standardHeaders: true,
     legacyHeaders: false,
     message: {
@@ -79,4 +81,5 @@ export function applySecurityMiddleware(app: Express): void {
     },
   });
   app.use('/api/auth/register', registerLimiter);
+  app.use('/api/pre-cadastros/public', registerLimiter);
 }

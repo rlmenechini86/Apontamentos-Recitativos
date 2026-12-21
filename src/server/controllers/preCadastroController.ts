@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { preCadastroService } from '../services/preCadastroService.js';
 import { auditService } from '../services/auditService.js';
-import { usuarioService } from '../services/usuarioService.js';
+import { perfilService } from '../services/perfilService.js';
+import { resolveCallerScope } from '../middleware/authorizationHelper.js';
 
 export class PreCadastroController {
   /**
@@ -38,27 +39,29 @@ export class PreCadastroController {
   }
 
   /**
-   * GET /api/pre-cadastros (Autenticado)
+   * GET /api/pre-cadastros (Autenticado - Apenas Administradores)
    * Lista pré-cadastros para a administração
    */
   async list(req: Request, res: Response): Promise<void> {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller || !caller.isAdminAny) {
+        res.status(403).json({
+          success: false,
+          message: 'Acesso negado: apenas administradores podem visualizar pré-cadastros.',
+        });
+        return;
+      }
+
       const { status, search, setorId } = req.query;
 
-      // Se o usuário logado for de escopo restrito a setor (Administrador Setor / CJM), filtra para seu setor
+      // Se o usuário logado for de escopo restrito a setor (Administrador Setor), filtra para seu setor
       let resolvedSetorId = setorId ? String(setorId) : undefined;
       let resolvedSetorNome: string | undefined = undefined;
 
-      const user = req.user;
-      if (user?.userId) {
-        const dbUser = await usuarioService.getById(user.userId);
-        if (dbUser && dbUser.perfis?.nivel_acesso === 'setor') {
-          // Obtém o setor da comum do usuário
-          if (dbUser.comum_congregacao_id) {
-            const comum = (dbUser as any).comum_congregacao;
-            resolvedSetorNome = comum?.setor_pertencente || undefined;
-          }
-        }
+      if (caller.isSetorAdmin) {
+        resolvedSetorId = caller.setorId || undefined;
+        resolvedSetorNome = caller.setorNome || undefined;
       }
 
       const list = await preCadastroService.list({
@@ -75,18 +78,38 @@ export class PreCadastroController {
   }
 
   /**
-   * POST /api/pre-cadastros/:id/aprovar (Autenticado)
+   * POST /api/pre-cadastros/:id/aprovar (Autenticado - Apenas Administradores)
    * Aprova o pré-cadastro e cria o usuário no sistema com o perfil selecionado
    */
   async aprovar(req: Request, res: Response): Promise<void> {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller || !caller.isAdminAny) {
+        res.status(403).json({
+          success: false,
+          message: 'Acesso negado: apenas administradores podem aprovar pré-cadastros.',
+        });
+        return;
+      }
+
       const { id } = req.params;
       const { perfil_id } = req.body;
-      const adminUserId = req.user?.userId;
+      const adminUserId = caller.userId;
 
       if (!perfil_id) {
         res.status(400).json({ success: false, message: 'Selecione o perfil de acesso para aprovar o usuário.' });
         return;
+      }
+
+      if (caller.isSetorAdmin) {
+        const targetPerfil = await perfilService.getById(perfil_id);
+        if (targetPerfil?.nivel_acesso === 'global') {
+          res.status(403).json({
+            success: false,
+            message: 'Acesso negado: administrador setorial não pode atribuir perfil de nível global.',
+          });
+          return;
+        }
       }
 
       const result = await preCadastroService.aprovar(id, perfil_id, adminUserId);
@@ -114,14 +137,23 @@ export class PreCadastroController {
   }
 
   /**
-   * POST /api/pre-cadastros/:id/recusar (Autenticado)
+   * POST /api/pre-cadastros/:id/recusar (Autenticado - Apenas Administradores)
    * Recusa o pré-cadastro
    */
   async recusar(req: Request, res: Response): Promise<void> {
     try {
+      const caller = await resolveCallerScope(req);
+      if (!caller || !caller.isAdminAny) {
+        res.status(403).json({
+          success: false,
+          message: 'Acesso negado: apenas administradores podem recusar pré-cadastros.',
+        });
+        return;
+      }
+
       const { id } = req.params;
       const { motivo } = req.body;
-      const adminUserId = req.user?.userId;
+      const adminUserId = caller.userId;
 
       const result = await preCadastroService.recusar(id, motivo, adminUserId);
 

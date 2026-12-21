@@ -44,7 +44,6 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   // Rotas publicas que nao exigem autenticacao
   const publicPaths = [
     '/api/auth/login',
-    '/api/auth/register',
     '/api/auth/set-password',
     '/api/auth/validate-password',
     '/api/health',

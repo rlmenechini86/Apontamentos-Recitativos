@@ -1,4 +1,4 @@
-﻿const cache = new Map<string, { data: any, timestamp: number }>();
+const cache = new Map<string, { data: any, timestamp: number }>();
 const CACHE_TTL = 1000 * 60 * 5; // 5 minutos
 
 /**
@@ -27,9 +27,8 @@ function getAuthHeaders(): Record<string, string> {
  */
 function handleUnauthorized(response: Response): Response {
   if (response.status === 401) {
-    const currentPath = window.location.pathname;
-    // Evita loop se ja esta na tela de login
-    if (currentPath !== '/' && currentPath !== '/login') {
+    const hadToken = !!localStorage.getItem('app_token');
+    if (hadToken) {
       localStorage.removeItem('app_user');
       localStorage.removeItem('app_token');
       localStorage.removeItem('app_last_activity');
