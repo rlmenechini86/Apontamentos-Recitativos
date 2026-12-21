@@ -108,17 +108,13 @@ export const filtrarCompromissosHoje = (
 ): CompromissosHoje => {
   const todayStr = getTodayDateStr();
   const tomorrowStr = getTomorrowDateStr();
-
-  const isCJM = user?.perfis?.nome?.toLowerCase().includes('cjm') || false;
-  const isGlobal = !isCJM && (
-    user?.perfis?.nivel_acesso === 'global' || 
-    user?.perfis?.nivel_acesso === 'setor' ||
-    user?.perfis?.nome?.toLowerCase().includes('admin')
-  );
+  const userComumId = user?.comum_congregacao_id || user?.comum_congregacao?.id || '';
 
   const tokensAtivos: string[] = [];
 
   // 1. Filtrar Reuniões de Hoje e de Amanhã (1 dia antes)
+  // Regra: se o evento tiver comum_id apontada, exibe o alerta SOMENTE para usuários dessa Comum Congregação;
+  // se comum_id for nulo/vazio (evento para todas as congregações), exibe para todos.
   const reunioesHoje: ReuniaoEvento[] = [];
   const reunioesAmanha: ReuniaoEvento[] = [];
 
@@ -127,9 +123,8 @@ export const filtrarCompromissosHoje = (
     const rDate = r.data ? r.data.split('T')[0].split(' ')[0] : '';
     if (!rDate) return;
 
-    // Se o usuário tem acesso restrito a uma comum, verifica se o evento é geral ou da sua comum
-    if (!isGlobal && user?.comum_congregacao_id && r.comum_id) {
-      if (r.comum_id !== user.comum_congregacao_id) return;
+    if (r.comum_id) {
+      if (!userComumId || r.comum_id !== userComumId) return;
     }
 
     if (rDate === todayStr) {
@@ -142,6 +137,7 @@ export const filtrarCompromissosHoje = (
   });
 
   // 2. Filtrar Visitas de Hoje e de Amanhã (1 dia antes)
+  // Regra: alertas da Agenda de Visitas são exibidos SOMENTE para usuários da mesma Comum Congregação apontada na visita
   const visitasHoje: AgendaVisita[] = [];
   const visitasAmanha: AgendaVisita[] = [];
 
@@ -149,9 +145,8 @@ export const filtrarCompromissosHoje = (
     const vDate = v.data_visita ? v.data_visita.split('T')[0].split(' ')[0] : '';
     if (!vDate) return;
 
-    // Se o usuário tem acesso restrito a uma comum
-    if (!isGlobal && user?.comum_congregacao_id) {
-      if ((v.comum_id || '') !== user.comum_congregacao_id) return;
+    if (!userComumId || !v.comum_id || v.comum_id !== userComumId) {
+      return;
     }
 
     if (vDate === todayStr) {
