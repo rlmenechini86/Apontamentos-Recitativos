@@ -1,32 +1,72 @@
 import { supabase } from '../config/supabase.js';
 import { Recitativo, CreateRecitativoDTO, UpdateRecitativoDTO } from '../types/index.js';
 
+export interface RecitativosQueryFilter {
+  comumIds?: string[];
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+const LIGHT_RECITATIVO_SELECT = 'id, data, comum_id, mocos, mocas, meninos, meninas, total, cadastrado_por';
+
 export class RecitativosService {
-  async getAll(): Promise<{ data: Recitativo[]; source: string }> {
+  async getAll(filter?: RecitativosQueryFilter): Promise<{ data: Recitativo[]; source: string }> {
     try {
-      const allData: Recitativo[] = [];
+      if (filter?.comumIds && filter.comumIds.length === 0) {
+        return { data: [], source: 'supabase' };
+      }
+
       const batchSize = 1000;
-      let from = 0;
-      let hasMore = true;
 
-      while (hasMore) {
-        const { data, error } = await supabase
+      const buildQuery = (withCount = false) => {
+        let q = supabase
           .from('recitativos')
-          .select(`
-            *,
-            comum_congregacao:comum_id (id, codigo, nome),
-            usuario:cadastrado_por (id, nome_completo)
-          `)
+          .select(LIGHT_RECITATIVO_SELECT, withCount ? { count: 'exact' } : undefined)
           .order('data', { ascending: false })
-          .range(from, from + batchSize - 1);
+          .order('id', { ascending: true });
 
-        if (error) throw new Error(error.message);
-        if (!data || data.length === 0) {
-          hasMore = false;
-        } else {
-          allData.push(...(data as unknown as Recitativo[]));
-          from += batchSize;
-          if (data.length < batchSize) hasMore = false;
+        if (filter?.comumIds && filter.comumIds.length > 0) {
+          if (filter.comumIds.length === 1) {
+            q = q.eq('comum_id', filter.comumIds[0]);
+          } else {
+            q = q.in('comum_id', filter.comumIds);
+          }
+        }
+        if (filter?.dateFrom) q = q.gte('data', filter.dateFrom);
+        if (filter?.dateTo) q = q.lte('data', filter.dateTo);
+        return q;
+      };
+
+      // Primeira pagina + total exato em 1 unica ida ao banco
+      const firstPage = await buildQuery(true).range(0, batchSize - 1);
+      if (firstPage.error) throw new Error(firstPage.error.message);
+
+      const firstRows = (firstPage.data as unknown as Recitativo[]) || [];
+      const totalCount = firstPage.count ?? firstRows.length;
+
+      if (firstRows.length < batchSize || totalCount <= batchSize) {
+        return { data: firstRows, source: 'supabase' };
+      }
+
+      // Buscar paginas restantes em paralelo (lotes de 6) ao inves de sequencial
+      const totalPages = Math.ceil(totalCount / batchSize);
+      const pageRanges: [number, number][] = [];
+      for (let p = 1; p < totalPages; p++) {
+        pageRanges.push([p * batchSize, (p + 1) * batchSize - 1]);
+      }
+
+      const allData: Recitativo[] = [...firstRows];
+      const concurrency = 6;
+      for (let i = 0; i < pageRanges.length; i += concurrency) {
+        const chunk = pageRanges.slice(i, i + concurrency);
+        const results = await Promise.all(
+          chunk.map(([from, to]) => buildQuery(false).range(from, to))
+        );
+        for (const res of results) {
+          if (res.error) throw new Error(res.error.message);
+          if (res.data && res.data.length > 0) {
+            allData.push(...(res.data as unknown as Recitativo[]));
+          }
         }
       }
 

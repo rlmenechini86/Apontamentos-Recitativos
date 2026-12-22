@@ -1,4 +1,5 @@
 const cache = new Map<string, { data: any, timestamp: number }>();
+const inFlight = new Map<string, Promise<{ ok: boolean; status: number; data: any }>>();
 const CACHE_TTL = 1000 * 60 * 5; // 5 minutos
 
 /**
@@ -42,19 +43,40 @@ export const apiGet = async (url: string, forceRefresh = false) => {
   if (!forceRefresh && cache.has(url)) {
     const cached = cache.get(url)!;
     if (Date.now() - cached.timestamp < CACHE_TTL) {
-      return { ok: true, json: async () => cached.data };
+      return { ok: true, status: 200, json: async () => cached.data };
     }
   }
-  const response = await fetch(url, {
-    headers: getAuthHeaders(),
-  });
-  handleUnauthorized(response);
-  if (response.ok) {
-    const clone = response.clone();
-    const data = await clone.json();
-    cache.set(url, { data, timestamp: Date.now() });
+
+  // Deduplicacao de requisicoes simultaneas para a mesma URL
+  if (!forceRefresh && inFlight.has(url)) {
+    const shared = await inFlight.get(url)!;
+    return { ok: shared.ok, status: shared.status, json: async () => shared.data };
   }
-  return response;
+
+  const promise = (async () => {
+    const response = await fetch(url, {
+      headers: getAuthHeaders(),
+    });
+    handleUnauthorized(response);
+    let data: any = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (response.ok && data !== null) {
+      cache.set(url, { data, timestamp: Date.now() });
+    }
+    return { ok: response.ok, status: response.status, data };
+  })();
+
+  inFlight.set(url, promise);
+  try {
+    const result = await promise;
+    return { ok: result.ok, status: result.status, json: async () => result.data };
+  } finally {
+    inFlight.delete(url);
+  }
 };
 
 export const apiPost = async (url: string, body: any) => {

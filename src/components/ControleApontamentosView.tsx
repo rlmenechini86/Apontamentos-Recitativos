@@ -54,7 +54,12 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
   const [contagens, setContagens] = useState<ContagemMocidade[]>(propContagens || []);
 
   useEffect(() => {
-    if (propRecitativos) setRecitativos(propRecitativos);
+    if (propRecitativos) {
+      setRecitativos(propRecitativos);
+      if (propRecitativos.length > 0) {
+        setLoading(false);
+      }
+    }
   }, [propRecitativos]);
 
   useEffect(() => {
@@ -173,15 +178,32 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
     }
   }, [propSetores]);
 
+  const getMonthQueryWindow = (yearStr: string, monthStr: string) => {
+    const y = parseInt(yearStr, 10);
+    const m = parseInt(monthStr, 10) - 1;
+    const start = new Date(Date.UTC(y, m, 1) - 7 * 86400000);
+    const end = new Date(Date.UTC(y, m + 1, 0) + 7 * 86400000);
+    const fmt = (d: Date) =>
+      `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    return { dateFrom: fmt(start), dateTo: fmt(end) };
+  };
+
   const fetchData = async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
     else setLoading(true);
 
     try {
+      const { dateFrom, dateTo } = getMonthQueryWindow(selectedYear, selectedMonth);
+      const recUrl = `/api/recitativos?dateFrom=${dateFrom}&dateTo=${dateTo}`;
+
       const [resComuns, resRecitativos, resContagens] = await Promise.all([
-        apiGet('/api/comuns', isManualRefresh),
-        apiGet('/api/recitativos', isManualRefresh),
-        apiGet('/api/contagens', isManualRefresh)
+        comuns.length > 0 && !isManualRefresh
+          ? Promise.resolve({ ok: true, json: async () => ({ data: comuns }) })
+          : apiGet('/api/comuns', isManualRefresh),
+        apiGet(recUrl, isManualRefresh),
+        contagens.length > 0 && !isManualRefresh
+          ? Promise.resolve({ ok: true, json: async () => ({ data: contagens }) })
+          : apiGet('/api/contagens', isManualRefresh)
       ]);
 
       const [jsonComuns, jsonRecitativos, jsonContagens] = await Promise.all([
@@ -203,18 +225,24 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
   };
 
   useEffect(() => {
+    // Se ja temos o dataset completo vindo do App.tsx, usa diretamente sem nova requisicao;
+    // caso contrario (ex: carregamento inicial no celular ou dataset completo ainda em andamento),
+    // busca apenas o mes selecionado (~300ms) para abrir a tela instantaneamente!
     if (!propRecitativos || propRecitativos.length === 0) {
       fetchData();
     }
-  }, []);
+  }, [selectedYear, selectedMonth]);
 
   // Anos disponíveis
   const availableYears = useMemo(() => {
     const years = new Set<string>();
+    const currentYear = new Date().getFullYear();
+    for (let y = currentYear; y >= 2018; y--) {
+      years.add(String(y));
+    }
     recitativos.forEach(r => {
       if (r.data) years.add(r.data.split('-')[0]);
     });
-    years.add(new Date().getFullYear().toString());
     return Array.from(years).sort().reverse();
   }, [recitativos]);
 

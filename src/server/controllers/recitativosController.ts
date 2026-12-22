@@ -47,23 +47,26 @@ export const recitativosController = {
       const caller = await resolveCallerScope(req);
       if (!caller) return res.status(401).json({ error: 'Usuário não autenticado ou inativo.' });
 
-      const result = await recitativosService.getAll();
+      const dateFrom = req.query.dateFrom ? String(req.query.dateFrom) : undefined;
+      const dateTo = req.query.dateTo ? String(req.query.dateTo) : undefined;
+
       if (caller.isGlobalAdmin) {
+        const result = await recitativosService.getAll({ dateFrom, dateTo });
         return res.json(result);
       }
 
       if (caller.isSetorAdmin) {
-        const allowedComuns = new Set(await getSectorComumIds(caller));
-        return res.json({
-          ...result,
-          data: (result.data || []).filter(r => allowedComuns.has(r.comum_id)),
-        });
+        const allowedComuns = await getSectorComumIds(caller);
+        const result = await recitativosService.getAll({ comumIds: allowedComuns, dateFrom, dateTo });
+        return res.json(result);
       }
 
-      return res.json({
-        ...result,
-        data: caller.comumId ? (result.data || []).filter(r => r.comum_id === caller.comumId) : [],
+      const result = await recitativosService.getAll({
+        comumIds: caller.comumId ? [caller.comumId] : [],
+        dateFrom,
+        dateTo,
       });
+      return res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
