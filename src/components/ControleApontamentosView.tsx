@@ -256,36 +256,93 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
     return `${yyyy}-${mm}-${dd}`;
   }, []);
 
-  // Helper de busca inteligente de recitativo daquela semana
-  const getRecitativoForSunday = (comumId: string, sundayStr: string): Recitativo | undefined => {
-    const exact = recitativos.find(r => r.comum_id === comumId && r.data === sundayStr);
-    if (exact) return exact;
+  // Pré-indexação O(1) de recitativos e Santa Ceia apenas para os domingos do mês selecionado
+  // Evita varrer dezenas de milhares de registros para cada célula da matriz (performance mobile)
+  const { recitativosBySunday, santaCeiaBySunday } = useMemo(() => {
+    const recMap = new Map<string, Recitativo>();
+    const recExactKeys = new Set<string>();
+    const ceiaMap = new Map<string, ContagemMocidade>();
+    const ceiaExactKeys = new Set<string>();
 
-    return recitativos.find(r => {
-      if (r.comum_id !== comumId) return false;
-      const [ry, rm, rd] = r.data.split('-').map(Number);
-      const [sy, sm, sd] = sundayStr.split('-').map(Number);
-      const recDate = new Date(ry, rm - 1, rd);
-      const sunDate = new Date(sy, sm - 1, sd);
-      const diffDays = Math.round((recDate.getTime() - sunDate.getTime()) / (1000 * 60 * 60 * 24));
-      return diffDays >= -2 && diffDays <= 6;
-    });
+    if (sundays.length === 0) {
+      return { recitativosBySunday: recMap, santaCeiaBySunday: ceiaMap };
+    }
+
+    const toEpochDay = (dateStr: string): number => {
+      const y = parseInt(dateStr.slice(0, 4), 10);
+      const m = parseInt(dateStr.slice(5, 7), 10);
+      const d = parseInt(dateStr.slice(8, 10), 10);
+      return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    };
+
+    const formatEpochDay = (epochDay: number): string => {
+      const dt = new Date(epochDay * 86400000);
+      const yyyy = dt.getUTCFullYear();
+      const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getUTCDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    };
+
+    const parsedSundays = sundays.map(s => ({ str: s, day: toEpochDay(s) }));
+    const minDateStr = formatEpochDay(parsedSundays[0].day - 2);
+    const maxDateStr = formatEpochDay(parsedSundays[parsedSundays.length - 1].day + 6);
+
+    for (let i = 0; i < recitativos.length; i++) {
+      const r = recitativos[i];
+      const dStr = r.data ? r.data.slice(0, 10) : '';
+      if (!dStr || dStr < minDateStr || dStr > maxDateStr) continue;
+
+      const rDay = toEpochDay(dStr);
+      for (let j = 0; j < parsedSundays.length; j++) {
+        const sun = parsedSundays[j];
+        const diffDays = rDay - sun.day;
+        if (diffDays === 0) {
+          const key = `${r.comum_id}_${sun.str}`;
+          recMap.set(key, r);
+          recExactKeys.add(key);
+        } else if (diffDays >= -2 && diffDays <= 6) {
+          const key = `${r.comum_id}_${sun.str}`;
+          if (!recExactKeys.has(key) && !recMap.has(key)) {
+            recMap.set(key, r);
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < contagens.length; i++) {
+      const c = contagens[i];
+      if (c.tipo !== 'Santa Ceia') continue;
+      const dStr = c.data ? c.data.slice(0, 10) : '';
+      if (!dStr || dStr < minDateStr || dStr > maxDateStr) continue;
+
+      const cDay = toEpochDay(dStr);
+      for (let j = 0; j < parsedSundays.length; j++) {
+        const sun = parsedSundays[j];
+        const diffDays = cDay - sun.day;
+        if (diffDays === 0) {
+          const key = `${c.comum_id}_${sun.str}`;
+          ceiaMap.set(key, c);
+          ceiaExactKeys.add(key);
+        } else if (diffDays >= -2 && diffDays <= 6) {
+          const key = `${c.comum_id}_${sun.str}`;
+          if (!ceiaExactKeys.has(key) && !ceiaMap.has(key)) {
+            ceiaMap.set(key, c);
+          }
+        }
+      }
+    }
+
+    return { recitativosBySunday: recMap, santaCeiaBySunday: ceiaMap };
+  }, [recitativos, contagens, sundays]);
+
+  // Helper de busca inteligente O(1) de recitativo daquela semana
+  const getRecitativoForSunday = (comumId: string, sundayStr: string): Recitativo | undefined => {
+    return recitativosBySunday.get(`${comumId}_${sundayStr}`);
   };
 
-  // Helper de busca de Santa Ceia daquela semana
+  // Helper de busca O(1) de Santa Ceia daquela semana
   const getSantaCeiaForSunday = (comumId: string, sundayStr: string): ContagemMocidade | undefined => {
-    const exact = contagens.find(c => c.comum_id === comumId && c.data === sundayStr && c.tipo === 'Santa Ceia');
-    if (exact) return exact;
-
-    return contagens.find(c => {
-      if (c.comum_id !== comumId || c.tipo !== 'Santa Ceia') return false;
-      const [cy, cm, cd] = c.data.split('-').map(Number);
-      const [sy, sm, sd] = sundayStr.split('-').map(Number);
-      const contDate = new Date(cy, cm - 1, cd);
-      const sunDate = new Date(sy, sm - 1, sd);
-      const diffDays = Math.round((contDate.getTime() - sunDate.getTime()) / (1000 * 60 * 60 * 24));
-      return diffDays >= -2 && diffDays <= 6;
-    });
+    return santaCeiaBySunday.get(`${comumId}_${sundayStr}`);
   };
 
   // Avaliação de status de cada domingo para uma congregação
@@ -1190,8 +1247,8 @@ export const ControleApontamentosView: React.FC<ControleApontamentosViewProps> =
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center space-x-2">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isCreate
-                              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                              : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800'
+                            ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                            : 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800'
                             }`}>
                             {isCreate ? '✓ Lançamento' : '✎ Alteração'}
                           </span>
